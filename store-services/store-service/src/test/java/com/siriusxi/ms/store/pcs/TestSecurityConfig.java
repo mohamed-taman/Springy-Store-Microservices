@@ -17,13 +17,13 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 public class TestSecurityConfig {
 
   @Bean
-  public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {
-    return http
-            .csrf()
-              .disable()
-            .authorizeExchange()
-              .anyExchange().permitAll()
-            .and()
-            .build();
+  SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {
+    http
+       .csrf(csrf -> csrf.disable())
+       //.disable()
+       .authorizeExchange(authorize -> authorize
+          .anyExchange().permitAll());
+    //.and()
+    return http.build();
   }
 }

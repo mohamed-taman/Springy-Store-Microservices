@@ -1,8 +1,8 @@
 #### Start of builder image
 # ------------------------
 # Builder stage to prepare application for final image
-FROM openjdk:15-slim-buster as builder
-WORKDIR temp
+FROM openjdk:22-slim-buster as builder
+WORKDIR /temp
 
 # Fatjar location, but could be set to different location from command line
 ARG JAR_FILE=target/*.jar
@@ -15,15 +15,15 @@ RUN java -Djarmode=layertools -jar --enable-preview application.jar extract
 
 # Workaround to avoid Copy command failure when directory is not exists.
 RUN if test ! -d ./snapshot-dependencies; \
-then mkdir snapshot-dependencies && echo "Directory [snapshot-deps] created."; \
-else echo "Directory [snapshot-deps] already exists."; fi
+  then mkdir snapshot-dependencies && echo "Directory [snapshot-deps] created."; \
+  else echo "Directory [snapshot-deps] already exists."; fi
 
 #### End of builder stage
 
 #### Start of actual image
 # ------------------------
 # Build image based on latest JDK 15 base image, based on latest debian buster OS
-FROM openjdk:15-slim-buster
+FROM openjdk:22-slim-buster
 
 # Set image information, but could be set to different location from command line
 ARG IMAGE_VERSION="1.0-SNAPSHOT"
@@ -54,6 +54,6 @@ ARG JAVA_OPTS=""
 
 # Run the application with JVM configs if any
 ENTRYPOINT ["bash", "-c", \
-"java -server --enable-preview -XX:+UseContainerSupport -XX:+ShowCodeDetailsInExceptionMessages \
--XX:+AlwaysActAsServerClassMachine -XX:+UseG1GC -XX:+UseStringDeduplication ${JAVA_OPTS} \
-org.springframework.boot.loader.JarLauncher ${0} ${@}"]
+  "java -server --enable-preview -XX:+UseContainerSupport -XX:+ShowCodeDetailsInExceptionMessages \
+  -XX:+AlwaysActAsServerClassMachine -XX:+UseG1GC -XX:+UseStringDeduplication ${JAVA_OPTS} \
+  org.springframework.boot.loader.JarLauncher ${0} ${@}"]

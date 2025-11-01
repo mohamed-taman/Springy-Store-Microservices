@@ -14,6 +14,7 @@ spring:
             server:
                 native:
                     searchLocations: file:@parent.basedir@/../config/repo
+
     security:
         user:
             name: dev-usr
@@ -29,6 +30,6 @@ logging:
         root: info
 ---
 spring:
-    profiles: docker
+    config.activate.on-profile: docker
     cloud:
         config.server.native.searchLocations: file:/config/repo

@@ -1,19 +1,18 @@
 package com.siriusxi.ms.store.pcs.config;
 
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.client.WebClient;
-import springfox.documentation.builders.PathSelectors;
-import springfox.documentation.service.ApiInfo;
-import springfox.documentation.service.Contact;
-import springfox.documentation.spring.web.plugins.Docket;
-
-import static java.util.Collections.emptyList;
-import static org.springframework.web.bind.annotation.RequestMethod.*;
-import static springfox.documentation.builders.RequestHandlerSelectors.basePackage;
-import static springfox.documentation.spi.DocumentationType.SWAGGER_2;
 
 @Configuration
 public class StoreServiceConfiguration {
@@ -51,45 +50,40 @@ public class StoreServiceConfiguration {
    * @return Docket swagger configuration
    */
   @Bean
-  public Docket apiDocumentation() {
-
-    return new Docket(SWAGGER_2)
-        .select()
-        /*
-           Using the apis() and paths() methods,
-           we can specify where SpringFox shall look for API documentation.
+  GroupedOpenApi publicApi() {
+    return GroupedOpenApi.builder()
+       .group("REST-APIs-store-public")
+       .packagesToScan("com.siriusxi.ms.store.pcs.config")
+       .pathsToMatch("/**")
+       .build();
+  }
+  /*
+  Replaced configs as described in springdoc for boot 3
+    The api* variables that are used to configure the Docket bean with general
+    information about the API are initialized from the property file using
+    Spring @Value annotations.
         */
-        .apis(basePackage("com.siriusxi.ms.store"))
-        .paths(PathSelectors.any())
-        .build()
-        /*
-            Using the globalResponseMessage() method, we ask SpringFox not to add any default HTTP
-            response codes to the API documentation, such as 401 and 403,
-            which we don't currently use.
-        */
-        .globalResponseMessage(POST, emptyList())
-        .globalResponseMessage(GET, emptyList())
-        .globalResponseMessage(DELETE, emptyList())
-        /*
-            The api* variables that are used to configure the Docket bean with general
-            information about the API are initialized from the property file using
-            Spring @Value annotations.
-        */
-        .apiInfo(
-            new ApiInfo(
-                apiTitle,
-                apiDescription,
-                apiVersion,
-                apiTermsOfServiceUrl,
-                new Contact(apiContactName, apiContactUrl, apiContactEmail),
-                apiLicense,
-                apiLicenseUrl,
-                emptyList()));
+  @Bean
+  OpenAPI storeServiceOpenAPI() {
+    return new OpenAPI()
+       .addSecurityItem(new SecurityRequirement().addList("Bearer Authentication"))
+       .components(new Components().addSecuritySchemes("Bearer Authentication", createAPIKeyScheme()))
+       .info(new Info().title(apiTitle)
+          .description(apiDescription)
+          .version(apiVersion)
+          .termsOfService(apiTermsOfServiceUrl)
+          .contact(new Contact().name(apiContactName).url(apiContactUrl).email(apiContactEmail))
+          .license(new License().name(apiLicense).url(apiLicenseUrl)));
+  }
+  private SecurityScheme createAPIKeyScheme() {
+    return new SecurityScheme().type(SecurityScheme.Type.HTTP)
+       .bearerFormat("JWT")
+       .scheme("bearer");
   }
 
   @Bean
   @LoadBalanced
-  public WebClient.Builder loadBalancedWebClientBuilder() {
+  WebClient.Builder loadBalancedWebClientBuilder() {
     return WebClient.builder();
   }
 }
