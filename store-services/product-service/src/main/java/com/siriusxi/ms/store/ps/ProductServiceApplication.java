@@ -1,22 +1,24 @@
 package com.siriusxi.ms.store.ps;
 
-import lombok.extern.log4j.Log4j2;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 @SpringBootApplication
 @ComponentScan("com.siriusxi.ms.store")
-@Log4j2
 public class ProductServiceApplication {
+
+  private static final Logger log = LogManager.getLogger(ProductServiceApplication.class);
 
   public static void main(String[] args) {
     ConfigurableApplicationContext ctx =
         SpringApplication.run(ProductServiceApplication.class, args);
 
-    var mongoDbHost = ctx.getEnvironment().getProperty("spring.data.mongodb.host");
-    var mongoDbPort = ctx.getEnvironment().getProperty("spring.data.mongodb.port");
+    var mongoDbHost = ctx.getEnvironment().getProperty("spring.mongodb.host");
+    var mongoDbPort = ctx.getEnvironment().getProperty("spring.mongodb.port");
     log.info("Connected to MongoDb: " + mongoDbHost + ":" + mongoDbPort);
   }
 }

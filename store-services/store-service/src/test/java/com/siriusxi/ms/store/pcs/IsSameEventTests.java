@@ -2,6 +2,7 @@ package com.siriusxi.ms.store.pcs;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.siriusxi.ms.store.api.core.product.dto.Product;
 import com.siriusxi.ms.store.api.event.Event;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import static org.hamcrest.Matchers.not;
 
 class IsSameEventTests {
 
-  ObjectMapper mapper = new ObjectMapper();
+  ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
   @Test
   public void testEventObjectCompare() throws JsonProcessingException {

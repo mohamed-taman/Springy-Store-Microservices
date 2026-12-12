@@ -19,7 +19,7 @@
 
     <properties>
         <!-- Libraries versions -->
-        <spring.boot.dependencies.version>2.3.0.M4</spring.boot.dependencies.version>
+        <spring.boot.dependencies.version>4.2.0</spring.boot.dependencies.version>
     </properties>
 
     <dependencyManagement>
@@ -37,8 +37,9 @@
     <dependencies>
         <!-- Start - API documentation dependencies -->
         <dependency>
-            <groupId>io.springfox</groupId>
-            <artifactId>springfox-swagger2</artifactId>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
         </dependency>
+        <!-- End - API documentation dependencies -->
     </dependencies>
 </project>

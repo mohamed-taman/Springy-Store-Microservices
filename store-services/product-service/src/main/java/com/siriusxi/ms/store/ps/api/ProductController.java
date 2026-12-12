@@ -3,8 +3,8 @@ package com.siriusxi.ms.store.ps.api;
 import com.siriusxi.ms.store.api.core.product.ProductEndpoint;
 import com.siriusxi.ms.store.api.core.product.ProductService;
 import com.siriusxi.ms.store.api.core.product.dto.Product;
-import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
@@ -19,13 +19,13 @@ import reactor.core.publisher.Mono;
  * @since v3.0 codename Storm
  */
 @RestController
-@Log4j2
 public class ProductController implements ProductEndpoint {
+
+  private static final Logger log = LogManager.getLogger(ProductController.class);
 
   /** Product service business logic interface. */
   private final ProductService prodService;
 
-  @Autowired
   public ProductController(@Qualifier("ProductServiceImpl") ProductService prodService) {
     this.prodService = prodService;
   }

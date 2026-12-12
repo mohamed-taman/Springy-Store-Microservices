@@ -29,6 +29,11 @@ spring:
     # As Spring Cloud Ribbon is in maintenance mode.
     # It is recommended switching to BlockingLoadBalancerClient instead.
     loadbalancer.ribbon.enabled: false
+    config:
+      enabled: true
+      fail-fast: true
+      retry:
+        max-attempts: 20
   # Massaging provider configurations
     stream.kafka.binder:
       brokers: ${app.messaging.kafka.broker}
@@ -39,11 +44,6 @@ spring:
     username: guest
     password: guest
     #password: '{cipher}702b8ae88ce0d606c42cd89dd20c43be1100951373416f5eb6f2ab57b0288665'
-  # Distributed Tracking configs
-  zipkin.sender.type: rabbit
-  sleuth:
-    traceId128: true
-    sampler.probability: 1.0
 # Service discovery configs
 eureka:
   instance:
@@ -63,6 +63,7 @@ ribbon:
 
 # Application health and information management
 management:
+  tracing.sampling.probability: 1.0
   info.git:
     mode: full
     enabled: true
@@ -86,8 +87,11 @@ logging.level:
 # docker profile
 ---
 spring:
-  profiles: docker
-  jmx.enabled: false
+  config:
+    activate:
+      on-profile: docker
+  jmx:
+    enabled: false
 
 app:
   database:
@@ -101,12 +105,13 @@ app:
   auth-server:
     host: auth-server
 
+management.tracing.export.zipkin.endpoint: http://zipkin:9411/api/v2/spans
+
 # Kafka profile
 ---
 spring:
-  profiles: kafka
+  config.activate.on-profile: kafka
   cloud.stream.defaultBinder: kafka
-  zipkin.sender.type: kafka
   kafka.bootstrap-servers: kafka:9092
 
 management.health.rabbit.enabled: false

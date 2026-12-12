@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>2.4.0-M1</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -18,23 +18,23 @@
     <packaging>pom</packaging>
 
     <properties>
-        <java.version>15</java.version>
-        <spring.cloud.version>2020.0.0-M3</spring.cloud.version>
+        <java.version>25</java.version>
+        <spring.cloud.version>2026.0.0</spring.cloud.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!--  Dependencies versions properties  -->
         <project.config.file.location>../../config/maven/store.properties
         </project.config.file.location>
-        <maven.compiler.plugin.version>3.8.1</maven.compiler.plugin.version>
-        <maven.surefire.plugin.version>3.0.0-M4</maven.surefire.plugin.version>
-        <maven.failsafe.plugin.version>3.0.0-M4</maven.failsafe.plugin.version>
-        <maven.plugin.properties.version>1.0.0</maven.plugin.properties.version>
-        <maven.plugin.version.version>2.7</maven.plugin.version.version>
+        <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
+        <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
+        <maven.failsafe.plugin.version>3.6.1</maven.failsafe.plugin.version>
+        <maven.plugin.properties.version>1.5.0</maven.plugin.properties.version>
+        <maven.plugin.version.version>2.26.0</maven.plugin.version.version>
         <maven.plugin.dockerfile.version>1.4.13</maven.plugin.dockerfile.version>
-        <springfox.swagger.version>3.0.0-SNAPSHOT</springfox.swagger.version>
-        <org.mapstruct.version>1.4.0.Beta1</org.mapstruct.version>
-        <org.lombok.version>1.18.12</org.lombok.version>
+        <springfox.swagger.version>3.0.0</springfox.swagger.version>
+        <org.mapstruct.version>1.6.3</org.mapstruct.version>
 
         <!--Plugins control points -->
         <maven.deploy.skip>true</maven.deploy.skip>
@@ -42,13 +42,11 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Start - API documentation with Swagger -->
             <dependency>
-                <groupId>io.springfox</groupId>
-                <artifactId>springfox-swagger2</artifactId>
-                <version>${springfox.swagger.version}</version>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
-            <!-- End - API documentation with Swagger -->
             <!-- Start - Spring cloud dependencies -->
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
@@ -85,13 +83,6 @@
             <scope>runtime</scope>
         </dependency>
         <!-- End - Spring tool to check the old keys to be migrated to new ones -->
-        <!-- Start - POJO creation made easy -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
-        </dependency>
-        <!-- End - POJO creation made easy -->
         <!-- End - Development dependencies -->
 
         <!-- Start - Typical spring reactive web framework -->
@@ -110,17 +101,11 @@
                     <version>${maven.compiler.plugin.version}</version>
                     <configuration>
                         <release>${java.version}</release>
-                        <compilerArgs>--enable-preview</compilerArgs>
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.mapstruct</groupId>
                                 <artifactId>mapstruct-processor</artifactId>
                                 <version>${org.mapstruct.version}</version>
-                            </path>
-                            <path>
-                                <groupId>org.projectlombok</groupId>
-                                <artifactId>lombok</artifactId>
-                                <version>${org.lombok.version}</version>
                             </path>
                         </annotationProcessorPaths>
                     </configuration>
@@ -129,7 +114,6 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven.surefire.plugin.version}</version>
                     <configuration>
-                        <argLine>--enable-preview</argLine>
                         <includes>
                             <include>**/*Tests.java</include>
                             <include>**/*Test.java</include>
@@ -139,9 +123,6 @@
                 <plugin>
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${maven.failsafe.plugin.version}</version>
-                    <configuration>
-                        <argLine>--enable-preview</argLine>
-                    </configuration>
                 </plugin>
                 <plugin>
                     <!--

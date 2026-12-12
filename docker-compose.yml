@@ -7,6 +7,7 @@ services:
     build: store-services/product-service
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -22,6 +23,7 @@ services:
     build: store-services/recommendation-service
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -37,6 +39,7 @@ services:
     build: store-services/review-service
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -53,6 +56,7 @@ services:
     environment:
       # - SPRING_PROFILES_ACTIVE=external-OAuth-Provider
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -69,6 +73,7 @@ services:
     build: store-cloud-infra/eureka-server
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -85,6 +90,7 @@ services:
     environment:
       # - SPRING_PROFILES_ACTIVE=external-OAuth-Provider
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # dynamically change certificate at run time
       - SERVER_SSL_KEY_STORE=file:/keystore/edge.p12
       - SERVER_SSL_KEY_STORE_PASSWORD=password
@@ -105,6 +111,7 @@ services:
     build: store-cloud-infra/authorization-server
     environment:
       - SPRING_PROFILES_ACTIVE=docker
+      - CONFIG_SERVER_HOST=config-server
       # config server credentials
       - CONFIG_SERVER_USR=${CONFIG_SERVER_USR}
       - CONFIG_SERVER_PWD=${CONFIG_SERVER_PWD}
@@ -132,7 +139,7 @@ services:
   ## Start - mongodb database definition
   ### $ mongo
   mongodb:
-    image: mongo:4.2.6-bionic
+    image: mongo:4.4.6-bionic
     ports:
       - "27017-27019:27017-27019"
     healthcheck:
@@ -147,7 +154,7 @@ services:
   ## Start - MySql database definition
   ### $ mysql -uroot -h127.0.0.1 -p
   mysql:
-    image: mysql:8.0.20
+    image: mysql:26.10.0
     ports:
       - "3306:3306"
     environment:
@@ -166,7 +173,7 @@ services:
 
   ## Start - RabbitMQ Messaging service
   rabbitmq:
-    image: rabbitmq:3-management
+    image: rabbitmq:4-management
     ports:
       - 5672:5672
       - 15672:15672
@@ -189,5 +196,5 @@ services:
     depends_on:
       - rabbitmq
     restart: on-failure
-  ## Start - Zipkin Distributed Tracking visualizer
+  ## End - Zipkin Distributed Tracking visualizer
   # End - Data and transport Infrastructure

@@ -1,0 +1,7 @@
+# Enforce LF line endings for shell scripts so they execute properly on Windows (Cygwin/Git Bash/WSL) and Unix
+*.sh text eol=lf
+mvnw text eol=lf
+
+# Enforce CRLF for Windows batch/command scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -8,9 +8,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cloud.stream.messaging.Sink;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.integration.channel.AbstractMessageChannel;
+import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.support.GenericMessage;
 import org.springframework.test.context.ActiveProfiles;
@@ -24,6 +27,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.http.HttpStatus.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+@Import(TestChannelBinderConfiguration.class)
+@AutoConfigureWebTestClient
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
     properties = {"spring.datasource.url=jdbc:h2:mem:review-db",
@@ -38,13 +43,11 @@ class ReviewServiceApplicationTests {
   @Autowired private ReviewRepository repository;
 
   @Autowired
-  private Sink channels;
-
-  private AbstractMessageChannel input = null;
+  @Qualifier("processEvent-in-0")
+  private MessageChannel input;
 
   @BeforeEach
   public void setupDb() {
-    input = (AbstractMessageChannel) channels.input();
     repository.deleteAll();
   }
 
@@ -83,7 +86,8 @@ class ReviewServiceApplicationTests {
       sendCreateReviewEvent(productId, reviewId);
       fail("Expected a MessagingException here!");
     } catch (MessagingException me) {
-      if (me.getCause() instanceof InvalidInputException iie)	{
+      if (me.getCause() instanceof InvalidInputException) {
+        InvalidInputException iie = (InvalidInputException) me.getCause();
         assertEquals("Duplicate key, Product Id: 1, Review Id:1", iie.getMessage());
       } else {
         fail("Expected a InvalidInputException as the root cause!");
@@ -114,7 +118,7 @@ class ReviewServiceApplicationTests {
     getAndVerifyReviewsByProductId("", BAD_REQUEST)
         .jsonPath("$.path").isEqualTo(BASE_URI)
         .jsonPath("$.message")
-            .isEqualTo("Required int parameter 'productId' is not present");
+            .isEqualTo("Required query parameter 'productId' is not present.");
   }
 
   @Test
@@ -138,7 +142,7 @@ class ReviewServiceApplicationTests {
     int productIdInvalid = -1;
 
     getAndVerifyReviewsByProductId("?productId=" + productIdInvalid,
-            UNPROCESSABLE_ENTITY)
+            UNPROCESSABLE_CONTENT)
         .jsonPath("$.path").isEqualTo(BASE_URI)
         .jsonPath("$.message").isEqualTo("Invalid productId: " + productIdInvalid);
   }

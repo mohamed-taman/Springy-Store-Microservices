@@ -10,8 +10,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.reactive.server.WebTestClient.BodyContentSpec;
 import reactor.core.publisher.Flux;
@@ -25,6 +26,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.http.HttpStatus.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+@AutoConfigureWebTestClient
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
     /*
@@ -48,7 +50,7 @@ class StoreServiceApplicationTests {
 
   @Autowired private WebTestClient client;
 
-  @MockBean private StoreIntegration storeIntegration;
+  @MockitoBean private StoreIntegration storeIntegration;
 
   @BeforeEach
   void setUp() {
@@ -100,7 +102,7 @@ class StoreServiceApplicationTests {
   @Test
   public void getProductInvalidInput() {
 
-    getAndVerifyProduct(PRODUCT_ID_INVALID, UNPROCESSABLE_ENTITY)
+    getAndVerifyProduct(PRODUCT_ID_INVALID, UNPROCESSABLE_CONTENT)
         .jsonPath("$.path")
         .isEqualTo(BASE_URL + PRODUCT_ID_INVALID)
         .jsonPath("$.message")

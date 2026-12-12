@@ -5,30 +5,28 @@ server:
         include-binding-errors: always
 
 spring:
-    profiles:
-        active: native
-    application:
-        name: config-server
-    cloud:
-        config:
-            server:
-                native:
-                    searchLocations: file:@parent.basedir@/../config/repo
-    security:
-        user:
-            name: dev-usr
-            password: dev-pwd
+    profiles.active: native
+    application.name: config-server
+    cloud.config.server:
+        native.searchLocations: file:./config/repo/,file:../../config/repo/
+    security.user:
+        name: dev-usr
+        password: dev-pwd
 # WARNING: Exposing all management endpoints over http should only
 #          be used during development, must be locked down in production!
 management:
     endpoint.health.show-details: "ALWAYS"
     endpoints.web.exposure.include: "*"
 
-logging:
-    level:
-        root: info
+logging.level.root: info
+app.config-server:
+    host: localhost
+    port: 8888
+
+CONFIG_SERVER_USR: dev-usr
+
+CONFIG_SERVER_PWD: dev-pwd
 ---
 spring:
-    profiles: docker
-    cloud:
-        config.server.native.searchLocations: file:/config/repo
+    config.activate.on-profile: docker
+    cloud.config.server.native.searchLocations: file:/config/repo/

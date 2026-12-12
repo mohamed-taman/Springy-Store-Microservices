@@ -7,31 +7,30 @@ import com.siriusxi.ms.store.api.core.product.dto.Product;
 import com.siriusxi.ms.store.api.core.recommendation.dto.Recommendation;
 import com.siriusxi.ms.store.api.core.review.dto.Review;
 import com.siriusxi.ms.store.api.event.Event;
-import com.siriusxi.ms.store.pcs.integration.StoreIntegration;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cloud.stream.test.binder.MessageCollector;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.cloud.stream.binder.test.OutputDestination;
+import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
+import org.springframework.context.annotation.Import;
 import org.springframework.messaging.Message;
-import org.springframework.messaging.MessageChannel;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
-
-import java.util.concurrent.BlockingQueue;
 
 import static com.siriusxi.ms.store.api.event.Event.Type.CREATE;
 import static com.siriusxi.ms.store.api.event.Event.Type.DELETE;
 import static com.siriusxi.ms.store.pcs.IsSameEvent.sameEventExceptCreatedAt;
-import static java.lang.String.valueOf;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
-import static org.springframework.cloud.stream.test.matcher.MessageQueueMatcher.receivesPayloadThat;
 import static org.springframework.http.HttpStatus.OK;
 
+@Import(TestChannelBinderConfiguration.class)
+@AutoConfigureWebTestClient
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
     /*
@@ -43,26 +42,18 @@ import static org.springframework.http.HttpStatus.OK;
     properties = {
             "spring.main.allow-bean-definition-overriding: true",
             "eureka.client.enabled: false",
-            "spring.cloud.config.enabled: false"
+            "spring.cloud.config.enabled: false",
+            "spring.cloud.stream.output-bindings: output-products;output-recommendations;output-reviews",
+            "spring.cloud.stream.bindings.output-products.destination: products",
+            "spring.cloud.stream.bindings.output-recommendations.destination: recommendations",
+            "spring.cloud.stream.bindings.output-reviews.destination: reviews"
     })
 class MessagingTests {
 
-  public static final String BASE_URL = "/store/api/v1/products/";
-
-  BlockingQueue<Message<?>> queueProducts = null;
-  BlockingQueue<Message<?>> queueRecommendations = null;
-  BlockingQueue<Message<?>> queueReviews = null;
+  public static final String BASE_URL = "/store/api/v1/products";
 
   @Autowired private WebTestClient client;
-  @Autowired private StoreIntegration.MessageSources channels;
-  @Autowired private MessageCollector collector;
-
-  @BeforeEach
-  public void setUp() {
-    queueProducts = getQueue(channels.outputProducts());
-    queueRecommendations = getQueue(channels.outputRecommendations());
-    queueReviews = getQueue(channels.outputReviews());
-  }
+  @Autowired private OutputDestination output;
 
   @Test
   public void createCompositeProduct1() {
@@ -71,18 +62,16 @@ class MessagingTests {
     postAndVerifyProduct(composite);
 
     // Assert one expected new product events queued up
-    assertEquals(1, queueProducts.size());
-
     Event<Integer, Product> expectedEvent =
         new Event<>(
             CREATE,
             composite.productId(),
             new Product(composite.productId(), composite.name(), composite.weight(), null));
-    assertThat(queueProducts, is(receivesPayloadThat(sameEventExceptCreatedAt(expectedEvent))));
+    assertEvent("products", expectedEvent);
 
     // Assert none recommendations and review events
-    assertEquals(0, queueRecommendations.size());
-    assertEquals(0, queueReviews.size());
+    assertNull(output.receive(0, "recommendations"));
+    assertNull(output.receive(0, "reviews"));
   }
 
   @Test
@@ -100,18 +89,14 @@ class MessagingTests {
     postAndVerifyProduct(composite);
 
     // Assert one create product event queued up
-    assertEquals(1, queueProducts.size());
-
     Event<Integer, Product> expectedProductEvent =
         new Event<>(
             CREATE,
             composite.productId(),
             new Product(composite.productId(), composite.name(), composite.weight(), null));
-    assertThat(queueProducts, receivesPayloadThat(sameEventExceptCreatedAt(expectedProductEvent)));
+    assertEvent("products", expectedProductEvent);
 
     // Assert one create recommendation event queued up
-    assertEquals(1, queueRecommendations.size());
-
     RecommendationSummary rec = composite.recommendations().get(0);
     Event<Integer, Recommendation> expectedRecommendationEvent =
         new Event<>(
@@ -124,13 +109,9 @@ class MessagingTests {
                 rec.rate(),
                 rec.content(),
                 null));
-    assertThat(
-        queueRecommendations,
-        receivesPayloadThat(sameEventExceptCreatedAt(expectedRecommendationEvent)));
+    assertEvent("recommendations", expectedRecommendationEvent);
 
     // Assert one create review event queued up
-    assertEquals(1, queueReviews.size());
-
     ReviewSummary rev = composite.reviews().get(0);
     Event<Integer, Review> expectedReviewEvent =
         new Event<>(
@@ -144,7 +125,7 @@ class MessagingTests {
                 rev.content(),
                 null));
 
-    assertThat(queueReviews, receivesPayloadThat(sameEventExceptCreatedAt(expectedReviewEvent)));
+    assertEvent("reviews", expectedReviewEvent);
   }
 
   @Test
@@ -153,29 +134,24 @@ class MessagingTests {
     deleteAndVerifyProduct(1);
 
     // Assert one delete product event queued up
-    assertEquals(1, queueProducts.size());
-
     Event<Integer, Product> expectedEvent = new Event<>(DELETE, 1, null);
 
-    assertThat(queueProducts, is(receivesPayloadThat(sameEventExceptCreatedAt(expectedEvent))));
+    assertEvent("products", expectedEvent);
 
     // Assert one delete recommendation event queued up
-    assertEquals(1, queueRecommendations.size());
-
     Event<Integer, Product> expectedRecommendationEvent = new Event<>(DELETE, 1, null);
-    assertThat(
-        queueRecommendations,
-        receivesPayloadThat(sameEventExceptCreatedAt(expectedRecommendationEvent)));
+    assertEvent("recommendations", expectedRecommendationEvent);
 
     // Assert one delete review event queued up
-    assertEquals(1, queueReviews.size());
-
     Event<Integer, Product> expectedReviewEvent = new Event<>(DELETE, 1, null);
-    assertThat(queueReviews, receivesPayloadThat(sameEventExceptCreatedAt(expectedReviewEvent)));
+    assertEvent("reviews", expectedReviewEvent);
   }
 
-  private BlockingQueue<Message<?>> getQueue(MessageChannel messageChannel) {
-    return collector.forChannel(messageChannel);
+  private void assertEvent(String destination, Event<?, ?> expected) {
+    Message<byte[]> message = output.receive(1000, destination);
+    assertNotNull(message, "Expected an event on " + destination);
+    assertThat(new String(message.getPayload(), UTF_8), sameEventExceptCreatedAt(expected));
+    assertNull(output.receive(0, destination), "Unexpected extra event on " + destination);
   }
 
   private void postAndVerifyProduct(ProductAggregate compositeProduct) {
@@ -191,7 +167,7 @@ class MessagingTests {
   private void deleteAndVerifyProduct(int productId) {
     client
         .delete()
-        .uri(BASE_URL.concat(valueOf(productId)))
+        .uri(BASE_URL + "/" + productId)
         .exchange()
         .expectStatus()
         .isEqualTo(OK);

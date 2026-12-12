@@ -13,12 +13,12 @@ import com.siriusxi.ms.store.util.exceptions.NotFoundException;
 import com.siriusxi.ms.store.util.http.HttpErrorInfo;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
-import lombok.extern.log4j.Log4j2;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.stream.annotation.EnableBinding;
-import org.springframework.cloud.stream.annotation.Output;
-import org.springframework.messaging.MessageChannel;
+import org.springframework.cloud.stream.function.StreamBridge;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -31,20 +31,23 @@ import java.time.Duration;
 
 import static com.siriusxi.ms.store.api.event.Event.Type.CREATE;
 import static com.siriusxi.ms.store.api.event.Event.Type.DELETE;
-import static com.siriusxi.ms.store.pcs.integration.StoreIntegration.MessageSources;
 import static java.lang.String.valueOf;
 import static org.springframework.integration.support.MessageBuilder.withPayload;
 import static reactor.core.publisher.Flux.empty;
 
-@EnableBinding(MessageSources.class)
 @Component
-@Log4j2
 public class StoreIntegration implements ProductService, RecommendationService, ReviewService {
+
+  private static final Logger log = LogManager.getLogger(StoreIntegration.class);
+
+  private static final String OUTPUT_PRODUCTS = "output-products";
+  private static final String OUTPUT_RECOMMENDATIONS = "output-recommendations";
+  private static final String OUTPUT_REVIEWS = "output-reviews";
 
   private final String PRODUCT_ID_QUERY_PARAM = "?productId=";
   private final WebClient.Builder webClientBuilder;
   private final ObjectMapper mapper;
-  private final MessageSources messageSources;
+  private final StreamBridge streamBridge;
   private final String productServiceUrl;
   private final String recommendationServiceUrl;
   private final String reviewServiceUrl;
@@ -55,7 +58,7 @@ public class StoreIntegration implements ProductService, RecommendationService, 
   public StoreIntegration(
           WebClient.Builder webClientBuilder,
           ObjectMapper mapper,
-          MessageSources messageSources,
+          StreamBridge streamBridge,
           @Value("${app.product-service.host}") String productServiceHost,
           @Value("${app.recommendation-service.host}") String recommendationServiceHost,
           @Value("${app.review-service.host}") String reviewServiceHost,
@@ -63,7 +66,7 @@ public class StoreIntegration implements ProductService, RecommendationService, 
 
     this.webClientBuilder = webClientBuilder;
     this.mapper = mapper;
-    this.messageSources = messageSources;
+    this.streamBridge = streamBridge;
     this.productServiceTimeoutSec = productServiceTimeoutSec;
 
     var http = "http://";
@@ -76,9 +79,7 @@ public class StoreIntegration implements ProductService, RecommendationService, 
   @Override
   public Product createProduct(Product body) {
     log.debug("Publishing a create event for a new product {}",body.toString());
-    messageSources
-            .outputProducts()
-            .send(withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
+    streamBridge.send(OUTPUT_PRODUCTS, withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
     return body;
   }
 
@@ -105,18 +106,14 @@ public class StoreIntegration implements ProductService, RecommendationService, 
   @Override
   public void deleteProduct(int productId) {
     log.debug("Publishing a delete event for product id {}", productId);
-    messageSources
-            .outputProducts()
-            .send(withPayload(new Event<>(DELETE, productId, null)).build());
+    streamBridge.send(OUTPUT_PRODUCTS, withPayload(new Event<>(DELETE, productId, null)).build());
   }
 
   @Override
   public Recommendation createRecommendation(Recommendation body) {
     log.debug("Publishing a create event for a new recommendation {}",body.toString());
 
-    messageSources
-            .outputRecommendations()
-            .send(withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
+    streamBridge.send(OUTPUT_RECOMMENDATIONS, withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
 
     return body;
   }
@@ -145,16 +142,12 @@ public class StoreIntegration implements ProductService, RecommendationService, 
 
   @Override
   public void deleteRecommendations(int productId) {
-    messageSources
-            .outputRecommendations()
-            .send(withPayload(new Event<>(DELETE, productId, null)).build());
+    streamBridge.send(OUTPUT_RECOMMENDATIONS, withPayload(new Event<>(DELETE, productId, null)).build());
   }
 
   @Override
   public Review createReview(Review body) {
-    messageSources
-            .outputReviews()
-            .send(withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
+    streamBridge.send(OUTPUT_REVIEWS, withPayload(new Event<>(CREATE, body.getProductId(), body)).build());
     return body;
   }
 
@@ -182,9 +175,7 @@ public class StoreIntegration implements ProductService, RecommendationService, 
 
   @Override
   public void deleteReviews(int productId) {
-    messageSources
-            .outputReviews()
-            .send(withPayload(new Event<>(DELETE, productId, null)).build());
+    streamBridge.send(OUTPUT_REVIEWS, withPayload(new Event<>(DELETE, productId, null)).build());
   }
 
   private WebClient getWebClient() {
@@ -195,19 +186,22 @@ public class StoreIntegration implements ProductService, RecommendationService, 
   }
 
   private Throwable handleException(Throwable ex) {
-    if (!(ex instanceof WebClientResponseException wcre)) {
+    if (!(ex instanceof WebClientResponseException)) {
       log.warn("Got a unexpected error: {}, will rethrow it", ex.toString());
       return ex;
     }
 
-    return switch (wcre.getStatusCode()) {
-      case NOT_FOUND -> new NotFoundException(getErrorMessage(wcre));
-      case UNPROCESSABLE_ENTITY -> new InvalidInputException(getErrorMessage(wcre));
-      default -> {
-        log.warn("Got a unexpected HTTP error: {}, will rethrow it", wcre.getStatusCode());
-        log.warn("Error body: {}", wcre.getResponseBodyAsString());
-      throw wcre;}
-    };
+    WebClientResponseException wcre = (WebClientResponseException) ex;
+
+    if (wcre.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
+      return new NotFoundException(getErrorMessage(wcre));
+    }
+    if (wcre.getStatusCode().isSameCodeAs(HttpStatus.UNPROCESSABLE_ENTITY)) {
+      return new InvalidInputException(getErrorMessage(wcre));
+    }
+    log.warn("Got a unexpected HTTP error: {}, will rethrow it", wcre.getStatusCode());
+    log.warn("Error body: {}", wcre.getResponseBodyAsString());
+    throw wcre;
   }
 
   private String getErrorMessage(WebClientResponseException ex) {
@@ -217,21 +211,5 @@ public class StoreIntegration implements ProductService, RecommendationService, 
     } catch (IOException ioException) {
       return ex.getMessage();
     }
-  }
-
-  public interface MessageSources {
-
-    String OUTPUT_PRODUCTS = "output-products";
-    String OUTPUT_RECOMMENDATIONS = "output-recommendations";
-    String OUTPUT_REVIEWS = "output-reviews";
-
-    @Output(OUTPUT_PRODUCTS)
-    MessageChannel outputProducts();
-
-    @Output(OUTPUT_RECOMMENDATIONS)
-    MessageChannel outputRecommendations();
-
-    @Output(OUTPUT_REVIEWS)
-    MessageChannel outputReviews();
   }
 }

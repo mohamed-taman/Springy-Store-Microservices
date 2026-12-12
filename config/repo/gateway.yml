@@ -1,11 +1,14 @@
 spring:
-  security.oauth2.resourceserver.jwt:
-    jwk-set-uri: http://${app.auth-server.host}:${app.auth-server.port}/.well-known/jwks.json
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://${app.auth-server.host}:${app.auth-server.port}/.well-known/jwks.json
   # As Spring Cloud Ribbon is in maintenance mode.
   # It is recommended switching to BlockingLoadBalancerClient instead.
   cloud:
     # Route definitions of the system
-    gateway:
+    gateway.server.webflux:
       discovery.locator.enabled: true
       routes:
         - id: store-products
@@ -18,7 +21,7 @@ spring:
         - id: oauth-server
           uri: lb://auth-server
           predicates:
-            - Path=/oauth/**
+            - Path=/oauth/**,/login,/default-ui.css
 
         - id: eureka-api
           uri: http://${app.eureka.host}:${app.eureka.port}
@@ -78,6 +81,10 @@ server:
     key-store-password: testtest
     key-alias: localhost
 
+# Eureka reports this gateway's previous health back to it. Keep checking
+# discovery and the downstream services without feeding that status back in.
+management.health.eureka.enabled: false
+
 logging.level:
   org.springframework.cloud.gateway: TRACE
   org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: INFO
@@ -85,6 +92,6 @@ logging.level:
 
 ---
 spring:
-  profiles: external-OAuth-Provider
+  config.activate.on-profile: external-OAuth-Provider
   security.oauth2.resourceserver:
     jwt.jwk-set-uri: https://dev-taman.eu.auth0.com/.well-known/jwks.json

@@ -5,15 +5,17 @@ import com.siriusxi.ms.store.api.core.recommendation.dto.Recommendation;
 import com.siriusxi.ms.store.rs.persistence.RecommendationRepository;
 import com.siriusxi.ms.store.util.exceptions.InvalidInputException;
 import com.siriusxi.ms.store.util.http.ServiceUtil;
-import lombok.extern.log4j.Log4j2;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 @Service("RecommendationServiceImpl")
-@Log4j2
 public class RecommendationServiceImpl implements RecommendationService {
+
+  private static final Logger log = LogManager.getLogger(RecommendationServiceImpl.class);
 
   private final RecommendationRepository repository;
 
@@ -67,16 +69,10 @@ public class RecommendationServiceImpl implements RecommendationService {
   public void deleteRecommendations(int productId) {
     isValidProductId(productId);
 
-    log.debug(
-        """ 
-           deleteRecommendations: tries to delete recommendations 
-           for the product with productId: {}
-           """,
-        productId);
-
+    log.debug("deleteRecommendations: tries to delete recommendations for the product with productId: {}", productId);
     repository
-            .deleteAll(repository.findByProductId(productId))
-            .block();
+        .deleteAll(repository.findByProductId(productId))
+        .block();
   }
 
   private void isValidProductId(int productId) {

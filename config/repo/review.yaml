@@ -3,7 +3,7 @@ spring:
     show-sql: true
     open-in-view: false
     database: MYSQL
-    properties.hibernate.dialect: org.hibernate.dialect.MySQL8Dialect
+    properties.hibernate.dialect: org.hibernate.dialect.MySQLDialect
     # Strongly recommend to set this property to "none" or with flyway  to "validate" in a
     # production environment!
     hibernate.ddl-auto: none
@@ -29,6 +29,7 @@ spring:
   cloud:
     # Event-driven messages Stream config
     stream:
+      function.bindings.processEvent-in-0: input
       defaultBinder: rabbit
       default.contentType: application/json
       bindings.input:
@@ -65,13 +66,13 @@ logging.level:
 # with file name format of "application-docker.yaml"
 ---
 spring:
-  profiles: docker
+  config:
+    activate:
+      on-profile: docker
   datasource:
     url: "jdbc:mysql://${app.database.mysql.host}/${app.database.mysql.schema}"
-
 server:
   port: 8080
-
 app:
   database:
     mysql:
@@ -80,17 +81,37 @@ app:
 
 ---
 spring:
-  profiles: streaming_partitioned
-  cloud.stream.bindings.input.consumer:
-    partitioned: true
-    instanceCount: 2
+  config:
+    activate:
+      on-profile: streaming_partitioned
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            partitioned: true
+            instanceCount: 2
 
 ---
 spring:
-  profiles: streaming_instance_0
-  cloud.stream.bindings.input.consumer.instanceIndex: 0
+  config:
+    activate:
+      on-profile: streaming_instance_0
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            instanceIndex: 0
 
 ---
 spring:
-  profiles: streaming_instance_1
-  cloud.stream.bindings.input.consumer.instanceIndex: 1
+  config:
+    activate:
+      on-profile: streaming_instance_1
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            instanceIndex: 1

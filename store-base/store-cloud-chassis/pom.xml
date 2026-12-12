@@ -38,19 +38,17 @@
             <artifactId>spring-cloud-starter-stream-kafka</artifactId>
         </dependency>
         <!-- End - Spring Stream processing using "Kafka" -->
-        <!-- Start - Spring Cloud Distributed Tracking with "Sleuth" -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-sleuth</artifactId>
-        </dependency>
-        <!-- End - Spring Cloud Distributed Tracking with "Sleuth" -->
-        <!-- Start - Spring Cloud Distributed Tracking with "Zipkin" -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-zipkin</artifactId>
-        </dependency>
-        <!-- End - Spring Cloud Distributed Tracking with "Zipkin" -->
         <!-- End - Cloud dependencies -->
+
+        <!-- Distributed tracing with Micrometer and Zipkin -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-brave</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.zipkin.reporter2</groupId>
+            <artifactId>zipkin-reporter-brave</artifactId>
+        </dependency>
         <!-- End - Core spring dependencies -->
 
         <!-- Start - Testing dependencies -->
@@ -58,12 +56,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.junit.vintage</groupId>
-                    <artifactId>junit-vintage-engine</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -72,7 +64,7 @@
         </dependency>
         <dependency>
             <groupId>org.junit.platform</groupId>
-            <artifactId>junit-platform-runner</artifactId>
+            <artifactId>junit-platform-suite</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -165,15 +157,9 @@
                      so that you are able to verify the versioning information when
                      an application is deployed
                 -->
-                <groupId>pl.project13.maven</groupId>
-                <artifactId>git-commit-id-plugin</artifactId>
+                <groupId>io.github.git-commit-id</groupId>
+                <artifactId>git-commit-id-maven-plugin</artifactId>
                 <executions>
-                    <execution>
-                        <id>get-the-git-infos</id>
-                        <goals>
-                            <goal>revision</goal>
-                        </goals>
-                    </execution>
                     <execution>
                         <id>validate-the-git-infos</id>
                         <goals>

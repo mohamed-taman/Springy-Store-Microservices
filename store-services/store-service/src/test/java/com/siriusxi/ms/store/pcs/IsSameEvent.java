@@ -4,8 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.siriusxi.ms.store.api.event.Event;
-import lombok.extern.log4j.Log4j2;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -14,10 +16,11 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-@Log4j2
 class IsSameEvent extends TypeSafeMatcher<String> {
 
-  private final ObjectMapper mapper = new ObjectMapper();
+  private static final Logger log = LogManager.getLogger(IsSameEvent.class);
+
+  private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
   private final Event expectedEvent;
 

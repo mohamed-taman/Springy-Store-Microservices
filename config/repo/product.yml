@@ -1,14 +1,16 @@
 spring:
+  mongodb:
+    host: ${app.database.mongo.host}
+    port: ${app.database.mongo.port}
+    database: product-db
   data:
     mongodb:
-      host: ${app.database.mongo.host}
-      port: ${app.database.mongo.port}
-      database: product-db
       auto-index-creation: true
 
   cloud:
     # Event-driven messages Stream config
     stream:
+      function.bindings.processEvent-in-0: input
       defaultBinder: rabbit
       default.contentType: application/json
       bindings:
@@ -41,22 +43,46 @@ logging.level:
 # Also profiles could be separated in its owen file
 # with file name format of "application-docker.yaml"
 ---
-spring.profiles: docker
-server.port: 8080
+spring:
+  config:
+    activate:
+      on-profile: docker
+server:
+  port: 8080
 
 ---
 spring:
-  profiles: streaming_partitioned
-  cloud.stream.bindings.input.consumer:
-    partitioned: true
-    instanceCount: 2
+  config:
+    activate:
+      on-profile: streaming_partitioned
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            partitioned: true
+            instanceCount: 2
 
 ---
 spring:
-  profiles: streaming_instance_0
-  cloud.stream.bindings.input.consumer.instanceIndex: 0
+  config:
+    activate:
+      on-profile: streaming_instance_0
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            instanceIndex: 0
 
 ---
 spring:
-  profiles: streaming_instance_1
-  cloud.stream.bindings.input.consumer.instanceIndex: 1
+  config:
+    activate:
+      on-profile: streaming_instance_1
+  cloud:
+    stream:
+      bindings:
+        input:
+          consumer:
+            instanceIndex: 1

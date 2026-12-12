@@ -1,0 +1,5 @@
+# Eureka integration tests run without the production Config Server import.
+spring:
+  cloud:
+    config:
+      enabled: false

@@ -6,7 +6,7 @@
 - This project is a development of a small set of **Spring Boot** and **Cloud** based Microservices projects that implement cloud-native intuitive, Reactive Programming, Event-driven, Microservices design patterns, and coding best practices.
 - The project follows [**CloudNative**](https://www.cncf.io/) recommendations and The [**twelve-factor app**](https://12factor.net/) methodology for building *software-as-a-service apps* to show how μServices should be developed and deployed.
 - This project uses cutting edge technologies like Docker, Kubernetes, Elasticsearch Stack for
- logging and monitoring, Java SE 15, MySQL, and MongoDB databases, all components developed with TDD in mind, covering integration & performance testing, and many more.
+ logging and monitoring, Java SE 17, MySQL, and MongoDB databases, all components developed with TDD in mind, covering integration & performance testing, and many more.
  - This project is going to be developed as stages, and all such stage steps are documented under
   the project **Springy Store μServices** [wiki page](https://github.com/mohamed-taman/Springy-Store-Microservices/wiki).
 ---
@@ -56,7 +56,7 @@ The following are the initially required software pieces:
 
 1. **Git**: it can be downloaded and installed from https://git-scm.com/downloads
 
-1. **Java 15 EA**: it can be downloaded and installed from https://jdk.java.net/15/
+1. **Java 17**: it can be downloaded and installed from https://jdk.java.net/17/
 
 1. **curl**: this command-line tool for testing HTTP-based APIs can be downloaded and installed from https://curl.haxx.se/download.html
 

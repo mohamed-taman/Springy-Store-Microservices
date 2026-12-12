@@ -1,121 +1,111 @@
 package com.siriusxi.cloud.infra.auth.server.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-import org.springframework.security.oauth2.config.annotation.configurers.ClientDetailsServiceConfigurer;
-import org.springframework.security.oauth2.config.annotation.web.configuration.AuthorizationServerConfigurerAdapter;
-import org.springframework.security.oauth2.config.annotation.web.configurers.AuthorizationServerEndpointsConfigurer;
-import org.springframework.security.oauth2.provider.token.DefaultAccessTokenConverter;
-import org.springframework.security.oauth2.provider.token.TokenStore;
-import org.springframework.security.oauth2.provider.token.store.InMemoryTokenStore;
-import org.springframework.security.oauth2.provider.token.store.JwtAccessTokenConverter;
-import org.springframework.security.oauth2.provider.token.store.JwtTokenStore;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
-import java.security.KeyPair;
+import java.time.Duration;
+import java.util.UUID;
 
 /**
- * An instance of Legacy Authorization Server (spring-security-oauth2) that uses a single,
- * not-rotating key and exposes a JWK endpoint.
- *
- * <p>See <a target="_blank"
- * href="https://docs.spring.io/spring-security-oauth2-boot/docs/current-SNAPSHOT/reference/htmlsingle/">
- * Spring Security OAuth Autoconfig's documentation</a> for additional details.
+ * Configures the Spring Security 7 OAuth 2.1 Authorization Server endpoints, registered clients,
+ * and endpoint paths to match the existing gateway routing.
  *
  * @author Mohamed Taman
  * @since 5.0
  */
 @Configuration
-public class AuthorizationServerConfiguration extends AuthorizationServerConfigurerAdapter {
+public class AuthorizationServerConfiguration {
 
-  private final AuthenticationManager authenticationManager;
-  private final KeyPair keyPair;
-  private final boolean jwtEnabled;
+  private static final Duration ACCESS_TOKEN_TTL = Duration.ofSeconds(600_000_000);
+  private static final String REDIRECT_URI = "http://my.redirect.uri";
+  private static final String CLIENT_SECRET = "secret";
 
-  @Autowired
-  public AuthorizationServerConfiguration(
-      AuthenticationConfiguration authenticationConfiguration,
-      KeyPair keyPair,
-      @Value("${security.oauth2.authorizationserver.jwt.enabled:true}") boolean jwtEnabled)
+  @Bean
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http)
       throws Exception {
+    http.oauth2AuthorizationServer(
+            authorizationServer -> {
+              http.securityMatcher(authorizationServer.getEndpointsMatcher());
+              authorizationServer.oidc(Customizer.withDefaults());
+            })
+        .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+        .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
+        .exceptionHandling(
+            exceptions ->
+                exceptions.defaultAuthenticationEntryPointFor(
+                    new LoginUrlAuthenticationEntryPoint("/login"),
+                    new MediaTypeRequestMatcher(MediaType.TEXT_HTML)));
 
-    this.authenticationManager = authenticationConfiguration.getAuthenticationManager();
-    this.keyPair = keyPair;
-    this.jwtEnabled = jwtEnabled;
+    return http.build();
   }
 
-  @Override
-  public void configure(ClientDetailsServiceConfigurer clients) throws Exception {
-
-    /*
-     Password is prefixed with {noop} to indicate to DelegatingPasswordEncoder that
-     NoOpPasswordEncoder should be used.
-
-     This is not safe for production, but makes reading in samples easier.
-
-     Normally passwords should be hashed using BCrypt.
-    */
-    String[] grantTypes = {"code", "authorization_code", "implicit", "password"};
-    var redirectUris = "http://my.redirect.uri";
-    var secret = "{noop}secret";
-
-    clients
-        .inMemory()
-        // Client that can only get products
-        .withClient("reader")
-          .authorizedGrantTypes(grantTypes)
-          .redirectUris(redirectUris)
-          .secret(secret)
-          .scopes("product:read")
-          .accessTokenValiditySeconds(600_000_000)
-        .and()
-        // Client that can get and add products
-        .withClient("writer")
-          .authorizedGrantTypes(grantTypes)
-          .redirectUris(redirectUris)
-          .secret(secret)
-          .scopes("product:read", "product:write")
-          .accessTokenValiditySeconds(600_000_000)
-        .and()
-        // With just password client
-        .withClient("noscopes")
-          .authorizedGrantTypes(grantTypes)
-          .redirectUris(redirectUris)
-          .secret(secret)
-          .scopes("none")
-          .accessTokenValiditySeconds(600_000_000);
+  @Bean
+  OAuth2AuthorizationService authorizationService(RegisteredClientRepository clients) {
+    return new ExpiringAuthorizationService(clients);
   }
 
-  @Override
-  public void configure(AuthorizationServerEndpointsConfigurer endpoints) {
+  @Bean
+  public RegisteredClientRepository registeredClientRepository(PasswordEncoder passwordEncoder) {
+    RegisteredClient reader = buildClient("reader", passwordEncoder, "product:read");
+    RegisteredClient writer =
+        buildClient("writer", passwordEncoder, "product:read", "product:write");
+    RegisteredClient noScopes = buildClient("noscopes", passwordEncoder, "none");
 
-    endpoints
-            .authenticationManager(this.authenticationManager)
-            .tokenStore(tokenStore());
+    return new InMemoryRegisteredClientRepository(reader, writer, noScopes);
+  }
 
-    if (this.jwtEnabled) {
-      endpoints
-              .accessTokenConverter(accessTokenConverter());
+  @Bean
+  public AuthorizationServerSettings authorizationServerSettings() {
+    // Keep endpoints under /oauth/** and /.well-known/jwks.json to match existing gateway routes
+    // and resource-server configuration.
+    return AuthorizationServerSettings.builder()
+        .authorizationEndpoint("/oauth/authorize")
+        .tokenEndpoint("/oauth/token")
+        .tokenIntrospectionEndpoint("/oauth/introspect")
+        .tokenRevocationEndpoint("/oauth/revoke")
+        .jwkSetEndpoint("/.well-known/jwks.json")
+        .build();
+  }
+
+  private static RegisteredClient buildClient(
+      String clientId, PasswordEncoder passwordEncoder, String... scopes) {
+    RegisteredClient.Builder builder =
+        RegisteredClient.withId(UUID.nameUUIDFromBytes(clientId.getBytes()).toString())
+            .clientId(clientId)
+            // Encode per client so InMemoryRegisteredClientRepository sees distinct secret strings.
+            .clientSecret(passwordEncoder.encode(CLIENT_SECRET))
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+            .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+            .redirectUri(REDIRECT_URI)
+            .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build())
+            .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(ACCESS_TOKEN_TTL).build());
+
+    for (String scope : scopes) {
+      builder.scope(scope);
     }
-  }
 
-  @Bean
-  public TokenStore tokenStore() {
-    return this.jwtEnabled ? new JwtTokenStore(accessTokenConverter()) : new InMemoryTokenStore();
-  }
-
-  @Bean
-  public JwtAccessTokenConverter accessTokenConverter() {
-    JwtAccessTokenConverter converter = new JwtAccessTokenConverter();
-    converter.setKeyPair(this.keyPair);
-
-    DefaultAccessTokenConverter accessTokenConverter = new DefaultAccessTokenConverter();
-    accessTokenConverter.setUserTokenConverter(new SubjectAttributeUserTokenConverter());
-    converter.setAccessTokenConverter(accessTokenConverter);
-
-    return converter;
+    return builder.build();
   }
 }

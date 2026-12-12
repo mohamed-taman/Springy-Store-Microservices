@@ -8,13 +8,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cloud.stream.messaging.Sink;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.integration.channel.AbstractMessageChannel;
+import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.support.GenericMessage;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.reactive.server.WebTestClient.BodyContentSpec;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mongodb.MongoDBContainer;
 import reactor.core.publisher.Mono;
 
 import static com.siriusxi.ms.store.api.event.Event.Type.CREATE;
@@ -25,17 +33,28 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 import static org.springframework.http.HttpStatus.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+@Import(TestChannelBinderConfiguration.class)
+@AutoConfigureWebTestClient
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
         properties = {
-                "spring.data.mongodb.port: 0",
                 "eureka.client.enabled: false",
                 "spring.cloud.config.enabled: false",
                 "spring.sleuth.enabled: false",
                 "spring.data.mongodb.auto-index-creation: true",
                 "app.database.host: localhost",
                 "server.error.include-message: always"})
+@Testcontainers
 class RecommendationServiceApplicationTests {
+
+  @Container
+  private static final MongoDBContainer mongo =
+      new MongoDBContainer("mongo:4.2.24-bionic").withReplicaSet();
+
+  @DynamicPropertySource
+  static void mongoProperties(DynamicPropertyRegistry registry) {
+    registry.add("spring.mongodb.uri", mongo::getReplicaSetUrl);
+  }
 
   private final String BASE_URI = "/recommendations";
 
@@ -44,13 +63,11 @@ class RecommendationServiceApplicationTests {
   @Autowired private RecommendationRepository repository;
 
   @Autowired
-  private Sink channels;
-
-  private AbstractMessageChannel input = null;
+  @Qualifier("processEvent-in-0")
+  private MessageChannel input;
 
   @BeforeEach
   public void setupDb() {
-    input = (AbstractMessageChannel) channels.input();
     repository.deleteAll().block();
   }
 
@@ -85,7 +102,8 @@ class RecommendationServiceApplicationTests {
       sendCreateRecommendationEvent(productId, recommendationId);
       fail("Expected a MessagingException here!");
     } catch (MessagingException me) {
-      if (me.getCause() instanceof InvalidInputException iie)	{
+      if (me.getCause() instanceof InvalidInputException) {
+        InvalidInputException iie = (InvalidInputException) me.getCause();
         assertEquals("Duplicate key, Product Id: 1, Recommendation Id:1", iie.getMessage());
       } else {
         fail("Expected a InvalidInputException as the root cause!");
@@ -114,7 +132,7 @@ class RecommendationServiceApplicationTests {
     getAndVerifyRecommendationsByProductId("", BAD_REQUEST)
         .jsonPath("$.path").isEqualTo(BASE_URI)
         .jsonPath("$.message")
-            .isEqualTo("Required int parameter 'productId' is not present");
+            .isEqualTo("Required query parameter 'productId' is not present.");
   }
 
   @Test
@@ -138,7 +156,7 @@ class RecommendationServiceApplicationTests {
     int productIdInvalid = -1;
 
     getAndVerifyRecommendationsByProductId("?productId=" + productIdInvalid,
-            UNPROCESSABLE_ENTITY)
+            UNPROCESSABLE_CONTENT)
         .jsonPath("$.path").isEqualTo(BASE_URI)
         .jsonPath("$.message").isEqualTo("Invalid productId: " + productIdInvalid);
   }

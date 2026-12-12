@@ -4,8 +4,8 @@ import com.siriusxi.ms.store.api.core.product.ProductEndpoint;
 import com.siriusxi.ms.store.api.core.review.ReviewEndpoint;
 import com.siriusxi.ms.store.api.core.review.ReviewService;
 import com.siriusxi.ms.store.api.core.review.dto.Review;
-import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
@@ -20,13 +20,13 @@ import reactor.core.publisher.Flux;
  * @since v3.0 codename Storm
  */
 @RestController
-@Log4j2
 public class ReviewController implements ReviewEndpoint {
+
+  private static final Logger log = LogManager.getLogger(ReviewController.class);
 
   /** Review service business logic interface. */
   private final ReviewService reviewService;
 
-  @Autowired
   public ReviewController(@Qualifier("ReviewServiceImpl") ReviewService reviewService) {
     this.reviewService = reviewService;
   }
